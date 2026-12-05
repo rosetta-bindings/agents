@@ -8,13 +8,38 @@ CLAUDE.md                         "@AGENTS.md" + Claude Code notes
 .claude/skills/rosetta/SKILL.md   the full guide, loaded only when a task needs it
 ```
 
-Copy them into the root of the project that will hold the manifest:
+## Installing them
+
+You need Git and Python 3.8+. Clone this repo next to or inside your project, then run the installer from your project's root (the folder that will hold `manifest.json`):
 
 ```sh
-cp -R agents/AGENTS.md agents/CLAUDE.md agents/.claude /path/to/my_lib/
+cd my_lib
+git clone https://github.com/rosetta-bindings/agents.git
+python3 agents/install.py
 ```
 
-If the project already has a `CLAUDE.md`, add a line `@AGENTS.md` to it rather than replacing it.
+Then, you can remove the folder `agents/`.
+
+On Windows, type `py` instead of `python3`. The installer can also be given the project folder instead of being run from it: `python3 agents/install.py my_lib`. To update the files later, `git pull` in `agents/` and run it again.
+
+It writes the three files and leaves your own files alone:
+
+- a missing file is written, and a file from an earlier install is updated;
+- an existing `CLAUDE.md` of yours gets an `@AGENTS.md` line; nothing else in it changes;
+- an existing `AGENTS.md` or skill of yours is kept (`--force` replaces it);
+- files the `agents` target generated for your project (below) are kept: `rosetta_gen` refreshes those.
+
+`--dry-run` shows what it would do.
+
+From a coding agent, ask for exactly that: *"Clone github.com/rosetta-bindings/agents next to this project and run `python3 ../agents/install.py` here."* Do not ask it to copy the files by hand: an agent that fetches them through a web tool may rewrite them, and it would overwrite your own `CLAUDE.md`. Then restart the agent: it reads `CLAUDE.md` when it starts.
+
+Without Git, the installer can fetch the files itself from GitHub:
+
+```sh
+python3 -c "import urllib.request as u; exec(u.urlopen('https://raw.githubusercontent.com/rosetta-bindings/agents/main/install.py').read())"
+```
+
+(`--ref <tag>` then installs a given version. If you get a certificate error on macOS with a Python from python.org, run *Install Certificates.command* from its folder in `/Applications`, then retry.)
 
 ## Using them
 
@@ -43,15 +68,15 @@ These files are generic: they describe rosetta, not your library. Once the proje
 { "lang": "agents", "out_dir": "." }
 ```
 
-Each generation then rewrites `AGENTS.md`, `CLAUDE.md` and the `rosetta` skill for that project (its manifest, its `rosetta_gen` path, its classes and side-cars), and adds the library's API reference and per-language rules. These files carry rosetta's stamp, so the `agents` target replaces them. See [docs/AGENT_CONTEXT.md](../docs/AGENT_CONTEXT.md).
+Each generation then rewrites `AGENTS.md`, `CLAUDE.md` and the `rosetta` skill for that project (its manifest, its `rosetta_gen` path, its classes and side-cars), and adds the library's API reference and per-language rules. These files carry rosetta's stamp, so the `agents` target replaces them. See [docs/AGENT_CONTEXT.md](https://github.com/rosetta-bindings/rosetta/blob/main/docs/AGENT_CONTEXT.md).
 
 ## Regenerating them
 
-These files are generated, not hand-written: the text lives in [`include/rosetta/agents_guide.h`](../include/rosetta/agents_guide.h), which the `agents` target shares. Edit it there, then:
+These files are generated, not hand-written: the text lives in rosetta's [`include/rosetta/agents_guide.h`](https://github.com/rosetta-bindings/rosetta/blob/main/include/rosetta/agents_guide.h), which the `agents` target shares. Edit it there, then, from the rosetta checkout:
 
 ```sh
 bin/rosetta_gen --agents-guide agents          # rewrite this folder
 bin/rosetta_gen --agents-guide agents --check  # exit 1 if it is out of date
 ```
 
-`tests/agents_gen.cpp` (`CheckedInGuideIsUpToDate`) fails while this folder is stale. In your own project, `rosetta_gen --agents-guide` (no folder: the current directory) writes the same files in place of the `cp` above.
+`tests/agents_gen.cpp` (`CheckedInGuideIsUpToDate`) fails while this folder is stale. In your own project, `rosetta_gen --agents-guide` (no folder: the current directory) writes the same files, in place of the installer.
