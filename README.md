@@ -2,10 +2,9 @@
 
 Context files that teach a coding agent how to bind a C++ library with rosetta: the manifest, the annotations, `rosetta_gen` and the toolchain.
 
-```
-AGENTS.md                         read by most coding agents
-CLAUDE.md                         "@AGENTS.md" + Claude Code notes
-.claude/skills/rosetta/SKILL.md   the full guide, loaded only when a task needs it
+For example, launching claude at the root of your library, it allows you to write:
+```txt
+Bind the classes and functions of my library to Python, nodejs and WebAssembly with rosetta.
 ```
 
 ## Installing them
@@ -18,7 +17,7 @@ git clone https://github.com/rosetta-bindings/agents.git
 python3 agents/install.py
 ```
 
-Then, you can remove the folder `agents/`.
+Then, you can remove the fetched folder `agents/`.
 
 On Windows, type `py` instead of `python3`. The installer can also be given the project folder instead of being run from it: `python3 agents/install.py my_lib`. To update the files later, `git pull` in `agents/` and run it again.
 
@@ -48,11 +47,24 @@ Start your agent at the root of the project; it reads the context on its own:
 - **Claude Code** loads `CLAUDE.md` (and through it `AGENTS.md`) at startup, and loads the `rosetta` skill when a task touches the manifest, an annotation or a failing `rosetta_gen`. Type `/rosetta` to load it yourself.
 - **Codex, Cursor, GitHub Copilot and other agents that read `AGENTS.md`** get the ground rules and the commands; `AGENTS.md` points them to `.claude/skills/rosetta/SKILL.md` for the full guide. If yours does not follow the pointer, mention the file in the prompt.
 
+You don't need rosetta installed: the skill's *Starting from nothing* section gives the agent a bootstrap `CMakeLists.txt` that fetches rosetta into `extern/` and builds `rosetta_gen` (Git, CMake 3.28+ and a C++17 compiler are enough). Generating the bindings then needs a C++26 reflection compiler: clang-p2996, or GCC 16+.
+
+For a first binding, say where the library is and how it builds, so the agent does not have to guess:
+
+> Bind mylib to Python, Node.js, WebAssembly and TypeScript with rosetta. The public headers are in `include/`, the library builds with CMake as `libmylib`. Put the binding project in `rosetta/`. Report which targets were built or skipped, and why.
+
+- **Where the headers are**: the agent scans them to write the starter manifest.
+- **How the library builds**: unless it is header-only, the bindings must link it (`user_sources` or `user_lib`); otherwise the build ends with undefined symbols.
+- **Where the binding project goes**: a `rosetta/` subfolder keeps its bootstrap `CMakeLists.txt` apart from the library's own.
+- **Built or skipped**: a target whose toolchain is missing (npm for Node.js, an activated emsdk for WebAssembly) is skipped, not failed, so ask for the summary.
+
+The agent bootstraps rosetta, runs `rosetta_gen --init`, prunes the manifest, sets the targets (`python`, `node`, `wasm`, `typescript`) and runs `--build`. That last step needs the reflection compiler: without clang-p2996 or GCC 16+, the generator does not compile.
+
 Then ask for what you need in plain words. For example:
 
 | Ask | What the agent does |
 |---|---|
-| *"Bind the classes of `include/` to Python and WebAssembly with rosetta."* | `rosetta_gen --init`, prunes the manifest, sets the targets, `--build` |
+| *"For my lib, write the CMakeLists.txt that fetches rosetta and builds `rosetta_gen`, then create the manifest."* | writes the bootstrap `CMakeLists.txt` (in a `rosetta/` subfolder if the library has its own), builds the tool, `rosetta_gen --init`, prunes the manifest |
 | *"Also expose `geo::dist` as `distance`."* | adds a `functions` entry with `expose`, regenerates |
 | *"Document `Solver::maxIter` and limit it to 0–200."* | a doc comment or a side-car entry (`doc`, `range`), never the binding |
 | *"Add a C# target."* | appends `csharp` to `targets`, `--build --only csharp` |
